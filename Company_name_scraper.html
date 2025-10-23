@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Web Search Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .file-input-button {
+            transition: all 0.3s ease;
+        }
+        .file-input-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .loader {
+            border-top-color: #3498db;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 flex items-center justify-center min-h-screen">
+    <div class="container mx-auto p-4 md:p-8 max-w-3xl">
+        <div class="bg-white rounded-2xl shadow-xl p-6 md:p-10">
+            
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <svg class="mx-auto h-12 w-auto text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03-4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
+                </svg>
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mt-4">AI Web Search Agent</h1>
+                <p class="text-gray-600 mt-2">Upload a CSV of websites to find their company names.</p>
+            </div>
+            
+            <!-- Step 1: Upload CSV -->
+            <div id="upload-section" class="mb-6">
+                <label for="csv-file" class="block text-lg font-medium text-gray-700 mb-2">Step 1: Upload your CSV file</label>
+                <p class="text-sm text-gray-500 mb-3">The file should contain one column with website domains (e.g., google.com), including a header row.</p>
+                <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+                    <div class="space-y-1 text-center">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div class="flex text-sm text-gray-600">
+                            <label for="csv-file" class="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500">
+                                <span>Upload a file</span>
+                                <input id="csv-file" name="csv-file" type="file" class="sr-only" accept=".csv">
+                            </label>
+                            <p class="pl-1">or drag and drop</p>
+                        </div>
+                        <p id="file-name" class="text-xs text-gray-500">CSV up to 10MB</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Step 2: API Key -->
+            <div class="mb-6">
+                <label for="api-key-input" class="block text-lg font-medium text-gray-700 mb-2">Step 2: Enter your API Key(s)</label>
+                 <p class="text-sm text-gray-500 mb-3">Enter one or more Gemini API keys, separated by commas.</p>
+                <textarea id="api-key-input" rows="3" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter API Key 1, API Key 2, ..."></textarea>
+                <p class="mt-2 text-xs text-gray-500">
+                    You can get a free API key from 
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" class="font-medium text-indigo-600 hover:text-indigo-500">Google AI Studio</a>.
+                </p>
+            </div>
+
+
+            <!-- Step 3: Process & Results -->
+            <div id="processing-section">
+                <button id="process-btn" disabled class="w-full file-input-button flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                    Find Company Names
+                </button>
+            </div>
+            
+            <!-- Loading Indicator -->
+            <div id="loader" class="hidden my-6 text-center">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mx-auto"></div>
+                <p id="loader-text" class="mt-4 text-gray-600">AI Agent is performing web searches... <br>This might take a moment. Results will appear below as they are found.</p>
+            </div>
+            
+            <!-- Results Table -->
+            <div id="results-section" class="hidden mt-10">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Results</h2>
+                 <div class="overflow-x-auto bg-white rounded-lg shadow">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Website</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Company Name</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-tbody" class="bg-white divide-y divide-gray-200">
+                           <!-- Rows will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+                <button id="download-btn" class="mt-6 w-full file-input-button flex items-center justify-center rounded-md border border-transparent bg-green-600 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-green-700">
+                    Download Results as CSV
+                </button>
+            </div>
+
+             <!-- Error Message -->
+            <div id="error-message" class="hidden mt-4 text-center bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-md" role="alert">
+                <strong class="font-bold">Error:</strong>
+                <span class="block sm:inline" id="error-text"></span>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const csvFileInput = document.getElementById('csv-file');
+        const fileNameDisplay = document.getElementById('file-name');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const processBtn = document.getElementById('process-btn');
+        const loader = document.getElementById('loader');
+        const loaderText = document.getElementById('loader-text');
+        const resultsSection = document.getElementById('results-section');
+        const resultsTbody = document.getElementById('results-tbody');
+        const downloadBtn = document.getElementById('download-btn');
+        const uploadSection = document.getElementById('upload-section');
+        const processingSection = document.getElementById('processing-section');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+
+        let websites = [];
+        let resultsData = [];
+        let fileLoaded = false;
+        let apiKeys = [];
+        let currentApiKeyIndex = 0;
+
+        function checkCanProcess() {
+            const keys = apiKeyInput.value.split(',').map(k => k.trim()).filter(Boolean);
+            processBtn.disabled = !(fileLoaded && keys.length > 0);
+        }
+
+        apiKeyInput.addEventListener('input', checkCanProcess);
+
+        // Handle file upload
+        csvFileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                fileLoaded = false;
+                fileNameDisplay.textContent = file.name;
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const text = e.target.result;
+                    const allRows = text.split(/\r?\n/);
+                    
+                    if (allRows.length <= 1) {
+                        websites = [];
+                    } else {
+                        websites = allRows
+                                     .slice(1) 
+                                     .filter(row => row.trim() !== '')
+                                     .map(row => row.split(',')[0].trim());
+                    }
+
+                    if (websites.length === 0) {
+                        showError("CSV file appears to be empty or contains only a header.");
+                        fileLoaded = false;
+                    } else {
+                        hideError();
+                        fileLoaded = true;
+                    }
+                    checkCanProcess();
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // Handle processing button click
+        processBtn.addEventListener('click', async () => {
+            if (websites.length === 0) {
+                showError("No websites to process. Please upload a valid CSV file.");
+                return;
+            }
+            apiKeys = apiKeyInput.value.split(',').map(k => k.trim()).filter(Boolean);
+            if (apiKeys.length === 0) {
+                showError("Please enter at least one Gemini API key to proceed.");
+                return;
+            }
+            
+            // Reset state
+            resultsTbody.innerHTML = '';
+            resultsData = [];
+            currentApiKeyIndex = 0;
+            hideError();
+            
+            // Adjust UI for processing
+            loaderText.innerHTML = "AI Agent is performing web searches... <br>This might take a moment. Results will appear below as they are found.";
+            loader.classList.remove('hidden');
+            uploadSection.classList.add('hidden');
+            processingSection.classList.add('hidden');
+            resultsSection.classList.remove('hidden');
+
+            for (const site of websites) {
+                let success = false;
+                let companyName = "Processing...";
+
+                // Initial row creation
+                const tempRow = addResultToTable({ website: site, companyName });
+
+                while (!success && currentApiKeyIndex < apiKeys.length) {
+                    try {
+                        const apiKey = apiKeys[currentApiKeyIndex];
+                        companyName = await getCompanyName(site, apiKey);
+                        success = true; // Mark as successful to move to the next site
+                    } catch (error) {
+                        if (error.message === 'QuotaExceeded') {
+                            console.warn(`API key ${currentApiKeyIndex + 1} quota exceeded. Switching to next key.`);
+                            loaderText.innerHTML = `API key ${currentApiKeyIndex + 1} quota exceeded.<br>Switching to the next key...`;
+                            currentApiKeyIndex++;
+                        } else {
+                            // For other fatal errors, stop the whole process
+                            let friendlyMessage = "An unexpected error occurred. Processing stopped.";
+                            if (error.message === 'ApiKeyExpired') {
+                                friendlyMessage = "Your API key has expired. Please renew it and try again.";
+                                companyName = "Stopped - API Key Expired";
+                            } else if (error.message === 'AuthenticationFailed') {
+                                friendlyMessage = "Authentication failed. Please check your API key.";
+                                companyName = "Stopped - Authentication Failed";
+                            }
+                            showError(friendlyMessage);
+                            updateResultInTable(tempRow, companyName);
+                            loader.classList.add('hidden');
+                            return; // Stop everything
+                        }
+                    }
+                }
+
+                if (!success) {
+                    // This means we ran out of keys
+                    companyName = "Stopped - All Quotas Exceeded";
+                    showError("All available API keys have exceeded their quotas. Processing stopped.");
+                    updateResultInTable(tempRow, companyName);
+                    loader.classList.add('hidden');
+                    return; // Stop everything
+                }
+                
+                // Update the final result in the table
+                updateResultInTable(tempRow, companyName);
+                resultsData.push({ website: site, companyName });
+                
+                await new Promise(resolve => setTimeout(resolve, 1000)); // 1 second delay between successful requests
+            }
+            
+            // Final UI updates
+            loader.classList.add('hidden');
+            uploadSection.classList.remove('hidden');
+            processingSection.classList.remove('hidden');
+        });
+        
+        // --- Gemini API Call ---
+        async function getCompanyName(url, apiKey) {
+            // This function now throws on failure, letting the caller handle retries/key switching
+            const fullUrl = url.startsWith('http') ? url : `https://${url}`;
+            const model = 'gemini-2.5-flash-preview-05-20';
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+            const prompt = `Your task is to find the official company name for the website "${fullUrl}".
+Follow these steps in order:
+1. **Analyze Website Content:** First, analyze the content of "${fullUrl}". Look for the company name in titles, footers, or "About Us" pages.
+2. **Perform Web Search:** If not found, search the web for the domain "${url}" to find the company name.
+3. **Heuristic Guess:** If steps 1 and 2 fail, derive the company name from the domain itself (e.g., "mycompany.com" becomes "Mycompany").
+
+**Formatting Rules:**
+- Respond with ONLY the company name. No extra text or descriptions.
+- If the name is over 40 characters, provide a common abbreviation.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ "google_search": {} }],
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorBodyText = await response.text();
+                console.error(`API Error for ${url}: Status ${response.status}`, errorBodyText);
+                if (response.status === 429) throw new Error('QuotaExceeded');
+                if (response.status === 401 || response.status === 403) throw new Error('AuthenticationFailed');
+                 if (response.status === 400) {
+                    try {
+                        const errorBodyJson = JSON.parse(errorBodyText);
+                        if (errorBodyJson?.error?.message.includes("API key expired")) {
+                            throw new Error('ApiKeyExpired');
+                        }
+                    } catch (e) { /* Fall through */ }
+                }
+                throw new Error(`API request failed with status ${response.status}`);
+            }
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+
+            if (candidate?.finishReason && candidate.finishReason !== "STOP") {
+                return `Blocked: ${candidate.finishReason}`;
+            }
+            if (candidate?.content?.parts?.[0]?.text) {
+                return candidate.content.parts[0].text.trim();
+            }
+            return 'Invalid Response';
+        }
+        
+        function addResultToTable(item) {
+            const row = document.createElement('tr');
+            const websiteCell = document.createElement('td');
+            const companyCell = document.createElement('td');
+            
+            websiteCell.className = "px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900";
+            companyCell.className = "px-6 py-4 whitespace-nowrap text-sm text-gray-500";
+            
+            websiteCell.textContent = item.website;
+            companyCell.textContent = item.companyName;
+
+            row.appendChild(websiteCell);
+            row.appendChild(companyCell);
+            resultsTbody.appendChild(row);
+            return row; // Return the row element so it can be updated
+        }
+
+        function updateResultInTable(row, newCompanyName) {
+            if (row && row.cells[1]) {
+                row.cells[1].textContent = newCompanyName;
+            }
+        }
+        
+        // Handle CSV download
+        downloadBtn.addEventListener('click', () => {
+            let csvContent = "data:text/csv;charset=utf-8,Website,CompanyName\n";
+            resultsData.forEach(item => {
+                const companyName = item.companyName || "";
+                csvContent += `${item.website},"${companyName.replace(/"/g, '""')}"\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "company_names_result.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+
+        function hideError() {
+            errorMessage.classList.add('hidden');
+        }
+
+    </script>
+</body>
+</html>
+
